@@ -246,6 +246,10 @@ h1 {
 .hero .buttons {
   margin: 28px 0 0;
 }
+.buttons a.primary {
+  text-decoration: none;
+}
+.buttons a.primary,
 .buttons button,
 .chips button,
 select,

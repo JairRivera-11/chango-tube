@@ -33,25 +33,34 @@ export default function Player({
         cb.current.status(msg);
       }
     }
-    const timer = setTimeout(
-      () =>
-        fail(
-          "El reproductor no respondió. Comprueba la red y los permisos de YouTube.",
-        ),
-      15000,
-    );
-    if (!window.YT?.Player && !document.querySelector("#yt")) {
-      const script = document.createElement("script");
-      script.id = "yt";
-      script.src = "https://www.youtube.com/iframe_api";
-      script.onerror = () => {
-        script.remove();
-        clearTimeout(timer);
-        fail(
-          "No se pudo cargar YouTube. Posible bloqueo de red o del navegador.",
-        );
-      };
-      document.head.append(script);
+    let script = document.querySelector<HTMLScriptElement>("#yt");
+    function scriptFailed() {
+      clearInterval(interval);
+      clearTimeout(timer);
+      script?.remove();
+      fail(
+        "No se pudo cargar YouTube. Abre el video en YouTube para comprobar la conexión. Si aparece un aviso de certificado, prueba otra red o consulta al administrador.",
+      );
+    }
+    const timer = setTimeout(() => {
+      if (!player) {
+        scriptFailed();
+        return;
+      }
+      fail(
+        "YouTube no respondió. Comprueba si puedes abrir el video directamente.",
+      );
+    }, 15000);
+    if (!window.YT?.Player) {
+      // A second mount can reuse a script that is still loading.
+      const pending = script ?? document.createElement("script");
+      pending.addEventListener("error", scriptFailed);
+      if (!script) {
+        script = pending;
+        script.id = "yt";
+        script.src = "https://www.youtube.com/iframe_api";
+        document.head.append(script);
+      }
     }
     const interval = setInterval(() => {
       if (!window.YT?.Player) return;
@@ -92,6 +101,7 @@ export default function Player({
     }, 150);
     return () => {
       active = false;
+      script?.removeEventListener("error", scriptFailed);
       clearInterval(interval);
       clearTimeout(timer);
       player?.destroy();
@@ -101,17 +111,27 @@ export default function Player({
     <>
       <div className="player" ref={box} />
       {error && (
-        <p role="alert">
-          {error}{" "}
-          <button
-            onClick={() => {
-              set("");
-              again(retry + 1);
-            }}
-          >
-            Reintentar
-          </button>
-        </p>
+        <div role="alert">
+          <p>{error}</p>
+          <div className="buttons">
+            <a
+              className="primary"
+              href={`https://www.youtube.com/watch?v=${encodeURIComponent(id)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Abrir en YouTube
+            </a>
+            <button
+              onClick={() => {
+                set("");
+                again(retry + 1);
+              }}
+            >
+              Reintentar
+            </button>
+          </div>
+        </div>
       )}
     </>
   );

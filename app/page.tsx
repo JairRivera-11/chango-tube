@@ -11,6 +11,7 @@ import {
   Settings,
   Menu,
   Search,
+  Share2,
   Play,
   Plus,
   ChevronLeft,
@@ -74,6 +75,52 @@ const initial = {
   lists: { "4": [], "5": [], "6": [], "8": [] } as Record<string, Video[]>,
   subs: [] as string[],
 };
+function ShareVideo({ video }: { video: Video }) {
+  const [feedback, setFeedback] = useState<"copied" | "manual" | null>(null);
+  const url = "https://www.youtube.com/watch?v=" + encodeURIComponent(video.id);
+
+  async function share() {
+    setFeedback(null);
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: video.title, url });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError")
+          return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setFeedback("copied");
+    } catch {
+      setFeedback("manual");
+    }
+  }
+
+  return (
+    <>
+      <button onClick={share}>
+        <Share2 />
+        Compartir
+      </button>
+      <span role="status" hidden={!feedback}>
+        {feedback === "copied" && "Enlace copiado"}
+        {feedback === "manual" && (
+          <label>
+            Copia el enlace del video{" "}
+            <input
+              readOnly
+              value={url}
+              onFocus={(event) => event.currentTarget.select()}
+            />
+          </label>
+        )}
+      </span>
+    </>
+  );
+}
+
 export default function Page() {
   const [db, D] = useState(initial),
     [ready, R] = useState(false),
@@ -408,6 +455,7 @@ export default function Page() {
                 {video.channel}
               </button>
               {action("5", video)}
+              <ShareVideo key={video.id} video={video} />
               <button onClick={() => A(video)}>
                 <Plus />
                 Guardar
